@@ -409,6 +409,7 @@ result だけを共有する。
   `ストリーム停止に失敗` snackbar を表示する。
 - recorded HLS/WebM/MP4 の out-of-range seek restart では restart 前の playback rate と paused/playing
   state を維持し、restart 後に再適用する。WebM/MP4 stream URL も restart 時の seek second を `ss` query として送る。
+- シーク直前に取得できる映像フレームを player の canvas に保持する。HLS、WebM、MP4 と直接再生の in-range seek と out-of-range seek restart に適用する。シークボタンやシークバーからの録画配信切替では、表示中のタブで連続する 2 回の `requestAnimationFrame` を使い、保持画像を描画できる機会の後に配信 URL を切り替える。非表示のタブでは animation frame が停止するため、timer で切替を完了する。`pointerup` と `mouseup` による同じシークバー確定は 1 回だけ処理し、次のシークや unmount では保留中の切替を取り消す。再生中は次の映像フレームを表示できる時点で canvas を消す。新しい media の loadstart 時点で次の frame callback を予約し、最初の映像フレームが playing より先に届いてもそのフレームで canvas を消す。seeked / playing でも予約がない場合に同じ判定を行う。一時停止中は seeked / canplay でシーク先のフレームを表示できる状態になれば消し、次の frame callback を待たない。一時停止の判定にはイベント発生時のプレイヤーの状態を使う。seeked の後にフレームの提示を待っている間に pause が発生した場合も、シークが完了してシーク先の映像データが利用可能なら canvas を消す。同一媒体の配信再生成では保持を続け、別の再生対象へ切り替えた場合は canvas を消す。新しい loadstart または次のシークが始まったら以前に予約した frame callback を無効化する。フレーム取得不能時は通常の読み込み表示にする。video 要素の error、HLS lifecycle の error、hls.js の fatal error でも canvas を消す。
 
 ### WebM / MP4 / M2TS-LL と shared player controls
 
@@ -583,6 +584,8 @@ fallback するため、常にビットマップをそのまま描く方が、�
 - recorded HLS の segment 外 seek は stream start URL の `ss` を absolute seconds に更新し、古い HLS
   lifecycle を cleanup してから新しい lifecycle を開始する。manifest parsed 後は autoplay を試行し、playback
   rate と paused/playing state を復元する。stream start の一時失敗は HLS lifecycle retry contract に従って復旧を試み、retry 成功時は snackbar を出さない。
+- 録画配信の読み直しを待つ間、`usePlaybackSeek` は切替元動画の `timeupdate` を表示用時刻へ反映せず、
+  シークの目標位置を保持する。読み直しの予約が解除された後は動画の時刻更新を反映する。
 
 ## データモデル
 
